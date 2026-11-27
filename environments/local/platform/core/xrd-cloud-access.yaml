@@ -1,0 +1,40 @@
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: cloudaccesses.platform.ronald.dev
+spec:
+  scope: Cluster
+
+  group: platform.ronald.dev
+
+  names:
+    kind: CloudAccess
+    plural: cloudaccesses
+
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - provider
+                - configurationRef
+              properties:
+                provider:
+                  type: string
+                  enum:
+                    - aws
+                configurationRef:
+                  type: object
+                  required:
+                    - name
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1

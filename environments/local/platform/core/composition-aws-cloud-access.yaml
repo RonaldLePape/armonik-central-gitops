@@ -1,0 +1,78 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: aws-cloud-access
+spec:
+  compositeTypeRef:
+    apiVersion: aws.platform.ronald.dev/v1alpha1
+    kind: AWSCloudAccess
+
+  mode: Pipeline
+
+  pipeline:
+    - step: resolve-configuration
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        spec:
+          source: |
+            oxr = option("params").oxr
+            _dxr = option("params").dxr
+            required_resources = option("params")?.requiredResources
+
+            configuration_name = oxr.spec.configurationRef.name
+
+            request = {
+              apiVersion = "meta.krm.kcl.dev/v1alpha1"
+              kind = "RequiredResources"
+              requirements = {
+                configuration = {
+                  apiVersion = "aws.platform.ronald.dev/v1alpha1"
+                  kind = "AWSCloudAccessConfig"
+                  name = configuration_name
+                }
+              }
+            }
+
+            configuration = required_resources?.configuration[0]?.Resource if required_resources?.configuration else None
+
+            provider_config = {
+              apiVersion = "aws.m.upbound.io/v1beta1"
+              kind = "ClusterProviderConfig"
+              metadata = {
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "cluster-provider-config"
+                  "krm.kcl.dev/ready" = "True"
+                }
+              }
+              spec = {
+                credentials = {
+                  source = "Secret"
+                  secretRef = {
+                    name = configuration.spec.credentials.secretRef.name
+                    namespace = configuration.spec.credentials.secretRef.namespace
+                    key = configuration.spec.credentials.secretRef.key
+                  }
+                }
+                assumeRoleChain = [
+                  {
+                    roleARN = configuration.spec.assumeRole.roleARN
+                  }
+                ]
+              }
+            } if configuration else None
+
+            items = [
+              request,
+              _dxr,
+              provider_config
+            ] if configuration else [
+              request,
+              _dxr
+            ]
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

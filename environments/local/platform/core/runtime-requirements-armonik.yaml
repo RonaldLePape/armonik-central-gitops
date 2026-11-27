@@ -1,0 +1,137 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: RuntimeRequirements
+metadata:
+  name: armonik-runtime
+spec:
+  requirements:
+  - apiVersion: v1
+    kind: Secret
+    match:
+      name: ${deploymentName}-conf-core
+    namespace: ${deploymentNamespace}
+    requirementName: core-config-secret
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+        type: queue
+    namespace: ${deploymentNamespace}
+    requirementName: queue-backend
+  - apiVersion: psmdb.percona.com/v1
+    kind: PerconaServerMongoDB
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+        app.kubernetes.io/name: mongodb
+    namespace: ${deploymentNamespace}
+    requirementName: mongodb-backend
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    match:
+      labels:
+        app.kubernetes.io/component: mongod
+        app.kubernetes.io/name: percona-server-mongodb
+    namespace: ${deploymentNamespace}
+    requirementName: persistent-volume-claims
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+        app.kubernetes.io/name: redis
+    namespace: ${deploymentNamespace}
+    requirementName: object-storage-backend
+  - apiVersion: apps/v1
+    kind: DaemonSet
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+        app.kubernetes.io/name: fluent-bit
+    namespace: ${deploymentNamespace}
+    requirementName: fluent-bit
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app: seq
+        release: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: seq
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+        app.kubernetes.io/name: grafana
+    namespace: ${deploymentNamespace}
+    requirementName: grafana
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/component: metrics-exporter
+        app.kubernetes.io/instance: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: metrics-exporter
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/component: ingress
+        app.kubernetes.io/instance: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: ingress
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/component: gui
+        app.kubernetes.io/instance: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: admin-ui
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/component: control-plane
+        app.kubernetes.io/instance: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: control-plane-deployment
+  - apiVersion: apps/v1
+    kind: Deployment
+    match:
+      labels:
+        app.kubernetes.io/part-of: compute-plane
+    namespace: ${deploymentNamespace}
+    requirementName: compute-deployments
+  - apiVersion: keda.sh/v1alpha1
+    kind: ScaledObject
+    match:
+      labels:
+        app.kubernetes.io/part-of: compute-plane
+    namespace: ${deploymentNamespace}
+    requirementName: compute-scaledobjects
+  - apiVersion: v1
+    kind: Service
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: services
+  - apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    match:
+      labels:
+        app.kubernetes.io/instance: ${deploymentName}
+    namespace: ${deploymentNamespace}
+    requirementName: ingresses
+  - apiVersion: v1
+    kind: Service
+    match:
+      labels:
+        app.kubernetes.io/component: ingress
+        app.kubernetes.io/instance: ${deploymentName}
+        app.kubernetes.io/name: ingress
+    namespace: ${deploymentNamespace}
+    requirementName: ingress-service

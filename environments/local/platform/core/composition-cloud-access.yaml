@@ -1,0 +1,44 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: cloud-access
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ronald.dev/v1alpha1
+    kind: CloudAccess
+  mode: Pipeline
+  pipeline:
+    - step: dispatch-provider
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        spec:
+          source: |
+            oxr = option("params").oxr
+
+            provider = oxr.spec.provider
+            configuration_name = oxr.spec.configurationRef.name
+
+
+            items = [
+              {
+                apiVersion = "aws.platform.ronald.dev/v1alpha1"
+                kind = "AWSCloudAccess"
+                metadata = {
+                  annotations = {
+                    "krm.kcl.dev/composition-resource-name" = "aws-cloud-access"
+                  }
+                }
+                spec = {
+                  configurationRef = {
+                    name = configuration_name
+                  }
+                }
+              }
+            ] if provider == "aws" else []
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

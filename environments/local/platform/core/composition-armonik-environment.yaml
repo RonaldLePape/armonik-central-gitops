@@ -1,0 +1,131 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: armonik-environment-local
+  labels:
+    platform.ronald.dev/provider: local
+
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ronald.dev/v1alpha1
+    kind: ArmoniKEnvironment
+
+  mode: Pipeline
+
+  pipeline:
+    - step: prepare-kubernetes-environment
+      functionRef:
+        name: function-patch-and-transform
+
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+
+        resources:
+          - name: namespace
+            base:
+              apiVersion: v1
+              kind: Namespace
+              metadata:
+                name: placeholder
+                labels:
+                  platform.ronald.dev/environment-provider: placeholder
+
+            readinessChecks:
+              - type: None
+
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.provider
+                toFieldPath: metadata.labels[platform.ronald.dev/environment-provider]
+
+          - name: resource-quota
+            base:
+              apiVersion: v1
+              kind: ResourceQuota
+              metadata:
+                name: default-quota
+                namespace: placeholder
+              spec:
+                hard:
+                  requests.cpu: "500m"
+                  requests.memory: "512Mi"
+                  limits.cpu: "1"
+                  limits.memory: "1Gi"
+                  pods: "10"
+
+            readinessChecks:
+              - type: None
+
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.namespace
+
+          - name: limit-range
+            base:
+              apiVersion: v1
+              kind: LimitRange
+              metadata:
+                name: default-limits
+                namespace: placeholder
+              spec:
+                limits:
+                  - type: Container
+                    default:
+                      cpu: "500m"
+                      memory: "512Mi"
+                    defaultRequest:
+                      cpu: "100m"
+                      memory: "128Mi"
+
+            readinessChecks:
+              - type: None
+
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.namespace
+
+    - step: publish-kubernetes-status
+      functionRef:
+        name: function-kcl
+
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        spec:
+          source: |
+            oxr = option("params").oxr
+            _dxr = oxr
+
+            _kubernetes_status = _dxr.status?.platform?.kubernetes or {}
+            _kubernetes_status.state = "Ready"
+
+            _kubernetes_status.helm = {
+                providerConfigRef = {
+                    name = "default"
+                }
+            }
+
+            _platform_status = _dxr.status?.platform or {}
+            _platform_status.kubernetes = _kubernetes_status
+
+            _status = _dxr.status or {}
+            _status.platform = _platform_status
+
+            _dxr.status = _status
+
+            items = [_dxr]
+
+    - step: observe-environment-deployments
+      functionRef:
+        name: ronaldlepape-function-armonik-environment
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

@@ -1,0 +1,11 @@
+
+apiVersion: platform.ronald.dev/v1alpha1
+kind: ArmoniKRelease
+metadata:
+  name: armonik-0-1-5
+spec:
+  chartVersion: "0.1.5"
+  armonikVersion: "0.37.1"
+  lifecycle: stable
+  enabled: true
+  description: Stable ArmoniK release based on chart 0.1.5.

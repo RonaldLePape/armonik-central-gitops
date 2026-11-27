@@ -1,0 +1,21 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: InfrastructureRequirements
+metadata:
+  name: armonik-environment-infrastructure
+spec:
+  requirements:
+    - requirementName: clusterSecurityGroup
+      resourceType: SecurityGroup
+      role: ClusterSecurityGroup
+
+    - requirementName: clusterWorkloadNetworkInterfaces
+      resourceType: NetworkInterface
+      role: ClusterWorkloadNetwork
+    
+    - requirementName: clusterIngressLoadBalancers
+      resourceType: LoadBalancer
+      role: ClusterIngress
+
+    - requirementName: clusterIngressSecurityGroups
+      resourceType: SecurityGroup
+      role: ClusterIngress

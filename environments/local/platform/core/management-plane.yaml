@@ -1,0 +1,7 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: ManagementPlane
+metadata:
+  name: default
+spec:
+  aws:
+    roleARN: arn:aws:iam::123456789012:role/IDP-ManagementPlane

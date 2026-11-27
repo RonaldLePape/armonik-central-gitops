@@ -1,0 +1,29 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: ArmoniKDeployment
+
+metadata:
+  name: demo-aneo-2611-armonik
+
+spec:
+  environmentRef:
+    name: demo-aneo-2611
+
+  version: "0.1.10"
+
+  platformServices:
+    autoscaling:
+      sharingMode: Platform
+    certificateManagement:
+      sharingMode: Platform
+    database:
+      sharingMode: Platform
+    observability:
+      sharingMode: Platform
+    secretsManagement:
+      sharingMode: Platform
+
+  computePlanes:
+
+    - profile: dotnet
+
+    - profile: htcmock

@@ -1,0 +1,22 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: delivery-app
+  title: delivery-app
+  description: Application provisioned through the Internal Developer Platform.
+  annotations:
+    platform.ronald.dev/managed-by: xapp
+    github.com/project-slug: RonaldLePape/internal-developer-platform-demo
+    backstage.io/kubernetes-namespace: delivery-app
+    backstage.io/kubernetes-label-selector: platform.ronald.dev/app=delivery-app
+  links:
+    - title: XApp manifest
+      url: https://github.com/RonaldLePape/armonik-central-gitops/tree/main/environments/local/workloads/delivery-app
+      icon: github
+spec:
+  type: service
+  lifecycle: development
+  owner: group:default/platform-team
+  system: internal-developer-platform
+  dependsOn:
+    - api:xapp-api

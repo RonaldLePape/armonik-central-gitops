@@ -1,0 +1,1219 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: armonik-environment-aws
+  labels:
+    platform.ronald.dev/provider: aws
+spec:
+  compositeTypeRef:
+    apiVersion: platform.ronald.dev/v1alpha1
+    kind: ArmoniKEnvironment
+  mode: Pipeline
+  pipeline:
+    - step: resolve-cloud-access
+      functionRef:
+        name: function-kcl
+      requirements:
+        requiredResources:
+          - requirementName: managementPlane
+            apiVersion: platform.ronald.dev/v1alpha1
+            kind: ManagementPlane
+            name: default
+          - requirementName: armonikDeployments
+            apiVersion: platform.ronald.dev/v1alpha1
+            kind: ArmoniKDeployment
+            matchLabels: {}
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        spec:
+          source: |
+            oxr = option("params").oxr
+            _dxr = option("params").dxr
+            required_resources = option("params")?.requiredResources
+            ocds = option("params")?.ocds
+            cloud_access_name = oxr.spec.target.cloudAccessRef.name
+            cloud_access = required_resources?.cloudAccess[0]?.Resource if required_resources?.cloudAccess else None
+            aws_cloud_access_name = cloud_access.spec.crossplane.resourceRefs[0].name if cloud_access and cloud_access.spec?.crossplane?.resourceRefs else None
+            requirements = {
+              cloudAccess = {
+                apiVersion = "platform.ronald.dev/v1alpha1"
+                kind = "CloudAccess"
+                name = cloud_access_name
+              }
+              if aws_cloud_access_name:
+                awsCloudAccess = {
+                  apiVersion = "aws.platform.ronald.dev/v1alpha1"
+                  kind = "AWSCloudAccess"
+                  name = aws_cloud_access_name
+                }
+            }
+            request = {
+              apiVersion = "meta.krm.kcl.dev/v1alpha1"
+              kind = "RequiredResources"
+              requirements = requirements
+            }
+            aws_cloud_access = required_resources?.awsCloudAccess[0]?.Resource if required_resources?.awsCloudAccess else None
+            management_plane = required_resources?.managementPlane[0]?.Resource if required_resources?.managementPlane else None
+            management_plane_egress_cidr = management_plane.status?.network?.publicEgressCIDR if management_plane else None
+            management_plane_aws_role_arn = management_plane.spec?.aws?.roleARN if management_plane else None
+            provider_config_name = aws_cloud_access.spec.crossplane.resourceRefs[0].name if aws_cloud_access and aws_cloud_access.spec?.crossplane?.resourceRefs else None
+            vpc = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "VPC"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "vpc"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  cidrBlock = "10.0.0.0/16"
+                  enableDnsSupport = True
+                  enableDnsHostnames = True
+                  tags = {
+                    Name = oxr.metadata.name
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            internet_gateway = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "InternetGateway"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "internet-gateway"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-igw"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            public_subnet_a = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "Subnet"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/subnet" = "public-a"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "public-subnet-a"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  availabilityZone = oxr.spec.target.region + "a"
+                  cidrBlock = "10.0.192.0/24"
+                  mapPublicIpOnLaunch = True
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-public-a"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                    "platform.ronald.dev/network-type" = "public"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            public_subnet_b = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "Subnet"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/subnet" = "public-b"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "public-subnet-b"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  availabilityZone = oxr.spec.target.region + "b"
+                  cidrBlock = "10.0.193.0/24"
+                  mapPublicIpOnLaunch = True
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-public-b"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                    "platform.ronald.dev/network-type" = "public"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            private_subnet_a = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "Subnet"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/subnet" = "private-a"
+                  "platform.ronald.dev/network-type" = "private"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "private-subnet-a"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  availabilityZone = oxr.spec.target.region + "a"
+                  cidrBlock = "10.0.0.0/18"
+                  mapPublicIpOnLaunch = False
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-private-a"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                    "platform.ronald.dev/network-type" = "private"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            private_subnet_b = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "Subnet"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/subnet" = "private-b"
+                  "platform.ronald.dev/network-type" = "private"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "private-subnet-b"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  availabilityZone = oxr.spec.target.region + "b"
+                  cidrBlock = "10.0.64.0/18"
+                  mapPublicIpOnLaunch = False
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-private-b"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                    "platform.ronald.dev/network-type" = "private"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            public_route_table = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "RouteTable"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/route-table" = "public"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "public-route-table"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-public"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                    "platform.ronald.dev/network-type" = "public"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            public_default_route = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "Route"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "public-default-route"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  destinationCidrBlock = "0.0.0.0/0"
+                  routeTableIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/route-table" = "public"
+                    }
+                    namespace = "default"
+                  }
+                  gatewayIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            public_route_table_association_a = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "RouteTableAssociation"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "public-route-table-association-a"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  subnetIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/subnet" = "public-a"
+                    }
+                    namespace = "default"
+                  }
+                  routeTableIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/route-table" = "public"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            public_route_table_association_b = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "RouteTableAssociation"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "public-route-table-association-b"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  subnetIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/subnet" = "public-b"
+                    }
+                    namespace = "default"
+                  }
+                  routeTableIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/route-table" = "public"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            nat_eip = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "EIP"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/eip" = "nat"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "nat-eip"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  domain = "vpc"
+                  tags = {
+                    Name = oxr.metadata.name + "-nat"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            nat_gateway = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "NATGateway"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/nat-gateway" = "default"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "nat-gateway"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  connectivityType = "public"
+                  allocationIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/eip" = "nat"
+                    }
+                    namespace = "default"
+                  }
+                  subnetIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/subnet" = "public-a"
+                    }
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-nat"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            private_route_table = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "RouteTable"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/route-table" = "private"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "private-route-table"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  vpcIdSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-private"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                    "platform.ronald.dev/network-type" = "private"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            private_default_route = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "Route"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "private-default-route"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  destinationCidrBlock = "0.0.0.0/0"
+                  routeTableIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/route-table" = "private"
+                    }
+                    namespace = "default"
+                  }
+                  natGatewayIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/nat-gateway" = "default"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            private_route_table_association_a = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "RouteTableAssociation"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "private-route-table-association-a"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  subnetIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/subnet" = "private-a"
+                    }
+                    namespace = "default"
+                  }
+                  routeTableIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/route-table" = "private"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            private_route_table_association_b = {
+              apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+              kind = "RouteTableAssociation"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "private-route-table-association-b"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  subnetIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/subnet" = "private-b"
+                    }
+                    namespace = "default"
+                  }
+                  routeTableIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/route-table" = "private"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_cluster_role = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "Role"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/iam-role" = "eks-cluster"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-cluster-role"
+                  "crossplane.io/external-name" = "idp-eks-cluster-" + oxr.metadata.name
+                }
+              }
+              spec = {
+                forProvider = {
+                  assumeRolePolicy = """{
+                    "Version": "2012-10-17",
+                    "Statement": [{
+                      "Effect": "Allow",
+                      "Principal": {
+                        "Service": "eks.amazonaws.com"
+                      },
+                      "Action": "sts:AssumeRole"
+                    }]
+                  }"""
+                  tags = {
+                    Name = oxr.metadata.name + "-eks-cluster"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_cluster_role_policy_attachment = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "RolePolicyAttachment"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-cluster-role-policy-attachment"
+                }
+              }
+              spec = {
+                forProvider = {
+                  policyArn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
+                  roleSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "eks-cluster"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_cluster = {
+              apiVersion = "eks.aws.m.upbound.io/v1beta1"
+              kind = "Cluster"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-cluster"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  accessConfig = {
+                    authenticationMode = "API_AND_CONFIG_MAP"
+                    bootstrapClusterCreatorAdminPermissions = True
+                  }
+                  roleArnSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "eks-cluster"
+                    }
+                    namespace = "default"
+                  }
+                  vpcConfig = {
+                    endpointPrivateAccess = True
+                    endpointPublicAccess = True
+                    publicAccessCidrs = [management_plane_egress_cidr]
+                    subnetIdSelector = {
+                      matchControllerRef = True
+                      matchLabels = {
+                        "platform.ronald.dev/network-type" = "private"
+                      }
+                      namespace = "default"
+                    }
+                  }
+                  tags = {
+                    Name = oxr.metadata.name + "-eks"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name and management_plane_egress_cidr else None
+            eks_access_entry = {
+              apiVersion = "eks.aws.m.upbound.io/v1beta1"
+              kind = "AccessEntry"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-management-plane-access-entry"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  principalArn = management_plane_aws_role_arn
+                  type = "STANDARD"
+                  clusterNameSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_access_policy_association = {
+              apiVersion = "eks.aws.m.upbound.io/v1beta1"
+              kind = "AccessPolicyAssociation"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-management-plane-access-policy"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  policyArn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+                  accessScope = {
+                    type = "cluster"
+                  }
+                  clusterNameSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  principalArnSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name and eks_access_entry else None
+            eks_node_role = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "Role"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/iam-role" = "eks-node"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-node-role"
+                  "crossplane.io/external-name" = "idp-eks-node-" + oxr.metadata.name
+                }
+              }
+              spec = {
+                forProvider = {
+                  assumeRolePolicy = """{
+                    "Version": "2012-10-17",
+                    "Statement": [{
+                      "Effect": "Allow",
+                      "Principal": {
+                        "Service": "ec2.amazonaws.com"
+                      },
+                      "Action": "sts:AssumeRole"
+                    }]
+                  }"""
+                  tags = {
+                    Name = oxr.metadata.name + "-eks-node"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_node_role_worker_policy_attachment = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "RolePolicyAttachment"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-node-role-worker-policy-attachment"
+                }
+              }
+              spec = {
+                forProvider = {
+                  policyArn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
+                  roleSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "eks-node"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            observed_vpc = ocds?["vpc"]?.Resource
+            observed_eks = ocds?["eks-cluster"]?.Resource
+            eks_node_role_ecr_policy_attachment = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "RolePolicyAttachment"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-node-role-ecr-policy-attachment"
+                }
+              }
+              spec = {
+                forProvider = {
+                  policyArn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"
+                  roleSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "eks-node"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_node_role_cni_policy_attachment = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "RolePolicyAttachment"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-node-role-cni-policy-attachment"
+                }
+              }
+              spec = {
+                forProvider = {
+                  policyArn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
+                  roleSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "eks-node"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_node_group = {
+              apiVersion = "eks.aws.m.upbound.io/v1beta1"
+              kind = "NodeGroup"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-node-group"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  clusterNameSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  nodeRoleArnSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "eks-node"
+                    }
+                    namespace = "default"
+                  }
+                  subnetIdSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/network-type" = "private"
+                    }
+                    namespace = "default"
+                  }
+                  scalingConfig = {
+                    desiredSize = 4
+                    minSize = 1
+                    maxSize = 4
+                  }
+                  instanceTypes = ["t3.medium"]
+                  tags = {
+                    Name = oxr.metadata.name + "-nodes"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            ebs_csi_role = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "Role"
+              metadata = {
+                namespace = "default"
+                labels = {
+                  "platform.ronald.dev/iam-role" = "ebs-csi"
+                }
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "ebs-csi-role"
+                  "crossplane.io/external-name" = "idp-ebs-csi-" + oxr.metadata.name
+                }
+              }
+              spec = {
+                forProvider = {
+                  assumeRolePolicy = """{
+                    "Version": "2012-10-17",
+                    "Statement": [{
+                      "Effect": "Allow",
+                      "Principal": {
+                        "Service": "pods.eks.amazonaws.com"
+                      },
+                      "Action": [
+                        "sts:AssumeRole",
+                        "sts:TagSession"
+                      ]
+                    }]
+                  }"""
+                  tags = {
+                    Name = oxr.metadata.name + "-ebs-csi"
+                    "platform.ronald.dev/environment" = oxr.metadata.name
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            ebs_csi_role_policy_attachment = {
+              apiVersion = "iam.aws.m.upbound.io/v1beta1"
+              kind = "RolePolicyAttachment"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "ebs-csi-role-policy-attachment"
+                }
+              }
+              spec = {
+                forProvider = {
+                  policyArn = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
+                  roleSelector = {
+                    matchControllerRef = True
+                    matchLabels = {
+                      "platform.ronald.dev/iam-role" = "ebs-csi"
+                    }
+                    namespace = "default"
+                  }
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            eks_pod_identity_agent_addon = {
+              apiVersion = "eks.aws.m.upbound.io/v1beta1"
+              kind = "Addon"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "eks-pod-identity-agent-addon"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  addonName = "eks-pod-identity-agent"
+                  addonVersion = "v1.3.10-eksbuild.3"
+                  clusterNameSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  resolveConflictsOnCreate = "OVERWRITE"
+                  resolveConflictsOnUpdate = "PRESERVE"
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name else None
+            observed_ebs_csi_role = ocds?["ebs-csi-role"]?.Resource
+            ebs_csi_role_arn = observed_ebs_csi_role?.status?.atProvider?.arn
+            ebs_csi_addon = {
+              apiVersion = "eks.aws.m.upbound.io/v1beta1"
+              kind = "Addon"
+              metadata = {
+                namespace = "default"
+                annotations = {
+                  "krm.kcl.dev/composition-resource-name" = "ebs-csi-addon"
+                }
+              }
+              spec = {
+                forProvider = {
+                  region = oxr.spec.target.region
+                  addonName = "aws-ebs-csi-driver"
+                  addonVersion = "v1.66.0-eksbuild.1"
+                  clusterNameSelector = {
+                    matchControllerRef = True
+                    namespace = "default"
+                  }
+                  podIdentityAssociation = [{
+                    serviceAccount = "ebs-csi-controller-sa"
+                    roleArn = ebs_csi_role_arn
+                  }]
+                  resolveConflictsOnCreate = "OVERWRITE"
+                  resolveConflictsOnUpdate = "PRESERVE"
+                }
+                providerConfigRef = {
+                  kind = "ClusterProviderConfig"
+                  name = provider_config_name
+                }
+              }
+            } if provider_config_name and ebs_csi_role_arn else None
+            armonik_deployments = required_resources?.armonikDeployments or []
+            _deployment_names = [
+              deployment.Resource.metadata.name
+              for deployment in armonik_deployments
+              if deployment.Resource.spec?.environmentRef?.name == oxr.metadata.name
+            ]
+            _deployment_names = sorted(_deployment_names)
+            _expected_infrastructure_resources = [
+              "ebs-csi-addon",
+              "ebs-csi-role",
+              "ebs-csi-role-policy-attachment",
+              "eks-cluster",
+              "eks-cluster-role",
+              "eks-cluster-role-policy-attachment",
+              "eks-management-plane-access-entry",
+              "eks-management-plane-access-policy",
+              "eks-node-group",
+              "eks-node-role",
+              "eks-node-role-cni-policy-attachment",
+              "eks-node-role-ecr-policy-attachment",
+              "eks-node-role-worker-policy-attachment",
+              "eks-pod-identity-agent-addon",
+              "internet-gateway",
+              "nat-eip",
+              "nat-gateway",
+              "private-default-route",
+              "private-route-table",
+              "private-route-table-association-a",
+              "private-route-table-association-b",
+              "private-subnet-a",
+              "private-subnet-b",
+              "public-default-route",
+              "public-route-table",
+              "public-route-table-association-a",
+              "public-route-table-association-b",
+              "public-subnet-a",
+              "public-subnet-b",
+              "vpc"
+            ]
+            _infrastructure_conditions = {
+              resource_name = {
+                condition.type = condition.status
+                for condition in ocds[resource_name].Resource.status?.conditions or []
+              }
+              for resource_name in _expected_infrastructure_resources
+              if ocds?[resource_name]?.Resource
+            }
+
+            _ready_infrastructure_resource_names = [
+              resource_name
+              for resource_name in _expected_infrastructure_resources
+              if _infrastructure_conditions?[resource_name]?["Ready"] == "True"
+            ]
+
+            _error_infrastructure_resource_names = [
+              resource_name
+              for resource_name in _expected_infrastructure_resources
+              if _infrastructure_conditions?[resource_name]?["Synced"] == "False"
+            ]
+
+            _ready_infrastructure_resources = len(_ready_infrastructure_resource_names)
+            _total_infrastructure_resources = len(_expected_infrastructure_resources)
+            _infrastructure_progress = (_ready_infrastructure_resources * 100) // _total_infrastructure_resources if _total_infrastructure_resources > 0 else 0
+
+            _ready_infrastructure_resource_details = [
+              {
+                name = resource_name
+                kind = ocds[resource_name].Resource.kind
+                state = "Ready"
+              }
+              for resource_name in _expected_infrastructure_resources
+              if resource_name in _ready_infrastructure_resource_names
+            ]
+
+            _error_infrastructure_resource_details = [
+              {
+                name = resource_name
+                kind = ocds[resource_name].Resource.kind
+                state = "Error"
+              }
+              for resource_name in _expected_infrastructure_resources
+              if resource_name in _error_infrastructure_resource_names and resource_name not in _ready_infrastructure_resource_names
+            ]
+
+            _provisioning_infrastructure_resource_details = [
+              {
+                name = resource_name
+                kind = ocds[resource_name].Resource.kind
+                state = "Provisioning"
+              }
+              for resource_name in _expected_infrastructure_resources
+              if ocds?[resource_name]?.Resource and resource_name not in _ready_infrastructure_resource_names and resource_name not in _error_infrastructure_resource_names
+            ]
+
+            _waiting_infrastructure_resource_details = [
+              {
+                name = resource_name
+                kind = "Unknown"
+                state = "Waiting"
+              }
+              for resource_name in _expected_infrastructure_resources
+              if not ocds?[resource_name]?.Resource
+            ]
+
+            _infrastructure_resources = _ready_infrastructure_resource_details + _provisioning_infrastructure_resource_details + _error_infrastructure_resource_details + _waiting_infrastructure_resource_details
+
+            _status = _dxr.status or {}
+
+            _status.infrastructure = {
+              readyResources = _ready_infrastructure_resources
+              totalResources = _total_infrastructure_resources
+              progress = _infrastructure_progress
+              resources = _infrastructure_resources
+            }
+
+            if observed_vpc?.status?.atProvider?.id:
+              _status.infrastructure.vpcId = observed_vpc.status.atProvider.id
+
+            _status.platformServiceBindingsRef = {
+              name = oxr.metadata.name
+            }
+            _status.deployments = {
+              count = len(_deployment_names)
+              names = _deployment_names
+            }
+            if observed_eks?.status?.atProvider:
+              eks_at_provider = observed_eks.status.atProvider
+              _kubernetes_status = _dxr.status?.platform?.kubernetes or {}
+              _kubernetes_status.clusterName = eks_at_provider?.id
+              _kubernetes_status.endpoint = eks_at_provider?.endpoint
+              _kubernetes_status.certificateAuthorityData = eks_at_provider?.certificateAuthority?[0]?.data
+              _kubernetes_status.version = eks_at_provider?.version
+              if eks_at_provider?.status == "ACTIVE":
+                _kubernetes_status.state = "Ready"
+              elif eks_at_provider?.status:
+                _kubernetes_status.state = "NotReady"
+              else:
+                _kubernetes_status.state = "Unknown"
+              _platform_status = _dxr.status?.platform or {}
+              _platform_status.kubernetes = _kubernetes_status
+              _status.platform = _platform_status
+            _dxr.status = _status
+            _items = [
+              request,
+              _dxr,
+              vpc,
+              internet_gateway,
+              public_subnet_a,
+              public_subnet_b,
+              private_subnet_a,
+              private_subnet_b,
+              public_route_table,
+              public_default_route,
+              public_route_table_association_a,
+              public_route_table_association_b,
+              nat_eip,
+              nat_gateway,
+              private_route_table,
+              private_default_route,
+              private_route_table_association_a,
+              private_route_table_association_b,
+              eks_cluster_role,
+              eks_cluster_role_policy_attachment,
+              eks_cluster,
+              eks_node_role,
+              eks_node_role_worker_policy_attachment,
+              eks_node_role_ecr_policy_attachment,
+              eks_node_role_cni_policy_attachment,
+              eks_node_group
+            ] if vpc and internet_gateway and public_subnet_a and public_subnet_b and private_subnet_a and private_subnet_b and public_route_table and public_default_route and public_route_table_association_a and public_route_table_association_b and nat_eip and nat_gateway and private_route_table and private_default_route and private_route_table_association_a and private_route_table_association_b and eks_cluster_role and eks_cluster_role_policy_attachment and eks_cluster and eks_node_role and eks_node_role_worker_policy_attachment and eks_node_role_ecr_policy_attachment and eks_node_role_cni_policy_attachment and eks_node_group else [
+              request,
+              _dxr
+            ]
+            if ebs_csi_role:
+              _items += [ebs_csi_role]
+            if ebs_csi_role_policy_attachment:
+              _items += [ebs_csi_role_policy_attachment]
+            if eks_pod_identity_agent_addon:
+              _items += [eks_pod_identity_agent_addon]
+            if ebs_csi_addon:
+              _items += [ebs_csi_addon]
+            if eks_access_entry:
+              _items += [eks_access_entry]
+            if eks_access_policy_association:
+              _items += [eks_access_policy_association]
+            items = _items
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

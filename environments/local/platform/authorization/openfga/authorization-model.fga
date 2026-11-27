@@ -1,0 +1,64 @@
+model
+  schema 1.1
+
+type user
+
+type platform
+  relations
+    define admin: [user]
+    define operator: [user]
+    define observer: [user]
+
+    define can_view: admin or operator or observer
+    define can_create_environment: admin
+    define can_delete_environment: admin
+    define can_create_deployment: admin or operator
+    define can_delete_deployment: admin or operator
+    define can_upgrade_deployment: admin or operator
+    define can_manage_users: admin
+
+type customer
+  relations
+    define platform: [platform]
+
+    define admin: [user]
+    define operator: [user]
+    define observer: [user]
+
+    define can_view: admin or operator or observer or can_view from platform
+    define can_create_environment: admin or can_create_environment from platform
+    define can_delete_environment: admin or can_delete_environment from platform
+    define can_create_deployment: admin or operator or can_create_deployment from platform
+    define can_delete_deployment: admin or operator or can_delete_deployment from platform
+    define can_upgrade_deployment: admin or operator or can_upgrade_deployment from platform
+    define can_manage_users: admin or can_manage_users from platform
+
+type tenant
+  relations
+    define customer: [customer]
+
+    define can_view: can_view from customer
+    define can_create_environment: can_create_environment from customer
+    define can_delete_environment: can_delete_environment from customer
+    define can_create_deployment: can_create_deployment from customer
+    define can_delete_deployment: can_delete_deployment from customer
+    define can_upgrade_deployment: can_upgrade_deployment from customer
+    define can_manage_users: can_manage_users from customer
+
+type armonik_environment
+  relations
+    define tenant: [tenant]
+
+    define can_view: can_view from tenant
+    define can_delete_environment: can_delete_environment from tenant
+    define can_create_deployment: can_create_deployment from tenant
+    define can_delete_deployment: can_delete_deployment from tenant
+    define can_upgrade_deployment: can_upgrade_deployment from tenant
+
+type armonik_deployment
+  relations
+    define environment: [armonik_environment]
+
+    define can_view: can_view from environment
+    define can_delete_deployment: can_delete_deployment from environment
+    define can_upgrade_deployment: can_upgrade_deployment from environment

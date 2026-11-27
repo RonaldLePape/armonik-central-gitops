@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: crossplane-aws-cloud-access-config-reader
+  labels:
+    rbac.crossplane.io/aggregate-to-crossplane: "true"
+rules:
+  - apiGroups:
+      - aws.platform.ronald.dev
+    resources:
+      - awscloudaccessconfigs
+    verbs:
+      - get
+      - list
+      - watch

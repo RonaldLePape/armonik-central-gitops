@@ -1,0 +1,13 @@
+apiVersion: aws.platform.ronald.dev/v1alpha1
+kind: AWSCloudAccessConfig
+metadata:
+  name: aws-lab
+spec:
+  credentials:
+    secretRef:
+      name: aws-secret
+      namespace: crossplane-system
+      key: creds
+
+  assumeRole:
+    roleARN: arn:aws:iam::123456789012:role/IDP-Provisioner

@@ -1,0 +1,24 @@
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+
+metadata:
+  name: demo-aneo-2611
+  title: demo-aneo-2611
+  description: ArmoniK environment managed through the Internal Developer Platform.
+
+  annotations:
+    platform.ronald.dev/managed-by: armonik-environment
+    github.com/project-slug: RonaldLePape/internal-developer-platform-demo
+    backstage.io/kubernetes-namespace: demo-aneo-2611
+    backstage.io/kubernetes-id: demo-aneo-2611
+
+  links:
+    - title: ArmoniKEnvironment manifest
+      url: https://github.com/RonaldLePape/armonik-central-gitops/tree/main/environments/local/armonik/environments/demo-aneo-2611
+      icon: github
+
+spec:
+  type: armonik-environment
+  lifecycle: development
+  owner: group:default/platform-team
+  system: internal-developer-platform

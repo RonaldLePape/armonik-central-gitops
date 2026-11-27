@@ -1,0 +1,60 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: awscloudaccessconfigs.aws.platform.ronald.dev
+spec:
+  group: aws.platform.ronald.dev
+  scope: Cluster
+
+  names:
+    kind: AWSCloudAccessConfig
+    plural: awscloudaccessconfigs
+    singular: awscloudaccessconfig
+
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+
+      schema:
+        openAPIV3Schema:
+          type: object
+
+          properties:
+            spec:
+              type: object
+              required:
+                - credentials
+                - assumeRole
+
+              properties:
+                credentials:
+                  type: object
+                  required:
+                    - secretRef
+                  properties:
+                    secretRef:
+                      type: object
+                      required:
+                        - name
+                        - namespace
+                        - key
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                        namespace:
+                          type: string
+                          minLength: 1
+                        key:
+                          type: string
+                          minLength: 1
+
+                assumeRole:
+                  type: object
+                  required:
+                    - roleARN
+                  properties:
+                    roleARN:
+                      type: string
+                      minLength: 1

@@ -1,0 +1,401 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: armonikdeployments.platform.ronald.dev
+
+spec:
+  group: platform.ronald.dev
+
+  names:
+    kind: ArmoniKDeployment
+    plural: armonikdeployments
+
+  scope: Cluster
+
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+
+      schema:
+        openAPIV3Schema:
+          type: object
+
+          properties:
+            spec:
+              type: object
+              required:
+                - environmentRef
+                - version
+
+              properties:
+                environmentRef:
+                  type: object
+                  required:
+                    - name
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+
+                version:
+                  type: string
+                  minLength: 1
+                  description: Version used for both the ArmoniK application and its operators.
+
+                computePlanes:
+                  type: array
+                  minItems: 1
+                  description: >-
+                    User-facing compute plane profiles to deploy. This is the
+                    preferred API. Exactly one of computePlanes or legacy
+                    partitions must be supplied; the composition function
+                    enforces that rule during reconciliation.
+                  items:
+                    type: object
+                    required:
+                      - profile
+                    properties:
+                      profile:
+                        type: string
+                        description: Compute plane profile from the platform catalog.
+                        enum:
+                          - dotnet
+                          - htcmock
+                          - stream
+                          - pymonik
+                      replicas:
+                        type: integer
+                        minimum: 0
+                        description: >-
+                          Optional fixed replica count passed to the selected
+                          ArmoniK partition. Omit it to keep the Helm profile
+                          default.
+
+                partitions:
+                  type: object
+                  minProperties: 1
+                  description: >-
+                    Legacy advanced Helm partition configuration. Kept for
+                    backward compatibility. New deployments should use
+                    spec.computePlanes.
+                  additionalProperties:
+                    type: object
+
+                platformServices:
+                  type: object
+                  properties:
+                    autoscaling:
+                      type: object
+                      required:
+                        - sharingMode
+                      properties:
+                        sharingMode:
+                          type: string
+                          enum:
+                            - Embedded
+                            - Platform
+
+                    secretsManagement:
+                      type: object
+                      required:
+                        - sharingMode
+                      properties:
+                        sharingMode:
+                          type: string
+                          enum:
+                            - Embedded
+                            - Platform
+
+                    observability:
+                      type: object
+                      required:
+                        - sharingMode
+                      properties:
+                        sharingMode:
+                          type: string
+                          enum:
+                            - Embedded
+                            - Platform
+
+                    certificateManagement:
+                      type: object
+                      required:
+                        - sharingMode
+                      properties:
+                        sharingMode:
+                          type: string
+                          enum:
+                            - Embedded
+                            - Platform
+
+                    database:
+                      type: object
+                      required:
+                        - sharingMode
+                      properties:
+                        sharingMode:
+                          type: string
+                          enum:
+                            - Embedded
+                            - Platform
+
+            status:
+              type: object
+              properties:
+                deployment:
+                  type: object
+                  properties:
+                    chart:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        version:
+                          type: string
+
+                environment:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    ready:
+                      type: boolean
+
+                capabilities:
+                  type: object
+                  properties:
+                    queue:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    tableStorage:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    objectStorage:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    logCollection:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    logManagement:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    dashboards:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    metricsExport:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    ingress:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                    administrationUI:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+                        realization:
+                          type: string
+                        version:
+                          type: string
+
+                armonik:
+                  type: object
+                  properties:
+                    version:
+                      type: string
+
+                controlPlane:
+                  type: object
+                  properties:
+                    state:
+                      type: string
+                      enum:
+                        - Ready
+                        - NotReady
+                        - Unknown
+                    namespace:
+                      type: string
+
+                computePlanes:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    properties:
+                      state:
+                        type: string
+                        enum:
+                          - Ready
+                          - NotReady
+                          - Unknown
+
+                      namespace:
+                        type: string
+
+                      partitions:
+                        type: array
+                        items:
+                          type: string
+
+                      replicas:
+                        type: object
+                        properties:
+                          current:
+                            type: integer
+                            minimum: 0
+                          ready:
+                            type: integer
+                            minimum: 0
+
+                      autoscaling:
+                        type: object
+                        properties:
+                          enabled:
+                            type: boolean
+
+                persistentStorage:
+                  type: object
+                  properties:
+                    volumes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          purpose:
+                            type: string
+                          capacity:
+                            type: string
+                          storageClass:
+                            type: string
+                          phase:
+                            type: string
+                          volumeName:
+                            type: string
+                          accessModes:
+                            type: array
+                            items:
+                              type: string
+
+                access:
+                  type: object
+                  properties:
+                    endpoint:
+                      type: string
+
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - status
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - "True"
+                          - "False"
+                          - "Unknown"
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time

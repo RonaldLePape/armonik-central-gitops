@@ -1,0 +1,9 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: CloudAccess
+metadata:
+  name: aws-lab
+spec:
+  provider: aws
+  configurationRef:
+    name: aws-lab
+  

@@ -1,0 +1,12 @@
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: ronaldlepape-function-armonik-environment
+spec:
+  package: ghcr.io/ronaldlepape/function-armonik-environment:v0.8.2
+  packagePullSecrets:
+    - name: ghcr-pull-secret
+  runtimeConfigRef:
+    apiVersion: pkg.crossplane.io/v1beta1
+    kind: DeploymentRuntimeConfig
+    name: default

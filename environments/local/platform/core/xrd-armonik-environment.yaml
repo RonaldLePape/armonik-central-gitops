@@ -1,0 +1,440 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: armonikenvironments.platform.ronald.dev
+
+spec:
+  group: platform.ronald.dev
+
+  names:
+    kind: ArmoniKEnvironment
+    plural: armonikenvironments
+
+  scope: Cluster
+
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+
+      schema:
+        openAPIV3Schema:
+          type: object
+
+          properties:
+            spec:
+              type: object
+
+              required:
+                - customerId
+                - tenantId
+                - provider
+
+              properties:
+                customerId:
+                  type: string
+                  format: uuid
+                  description: >
+                    ArmoniK Central customer consuming and owning this
+                    environment from a business perspective.
+
+                tenantId:
+                  type: string
+                  format: uuid
+                  description: >
+                    ArmoniK Central tenant in which this environment is hosted.
+                    For customer-managed environments, this tenant normally
+                    belongs to the consuming customer. For ArmoniK as a Service,
+                    this tenant is selected and managed by the platform.
+
+                provider:
+                  type: string
+                  enum:
+                    - local
+                    - aws
+
+                hosting:
+                  type: object
+                  description: >
+                    Describes how the environment is hosted. If omitted, the
+                    environment follows the historical customer-managed model.
+
+                  required:
+                    - mode
+
+                  properties:
+                    mode:
+                      type: string
+                      enum:
+                        - customer-managed
+                        - armonik-as-a-service
+
+                    customerId:
+                      type: string
+                      format: uuid
+                      description: >
+                        Customer owning the hosting infrastructure.
+                        For ArmoniK as a Service this is the managed-service
+                        provider customer, for example Anéo.
+
+                    managedBy:
+                      type: string
+                      minLength: 1
+                      description: >
+                        Logical operator of the managed environment.
+
+                service:
+                  type: object
+                  description: >
+                    Requested service characteristics. These fields express
+                    product intent and may progressively drive infrastructure
+                    provisioning.
+
+                  properties:
+                    computeProfile:
+                      type: string
+                      enum:
+                        - cpu-small
+                        - cpu-medium
+                        - cpu-large
+                        - gpu
+                        - specialized
+
+                    lifecycle:
+                      type: object
+
+                      required:
+                        - type
+
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - persistent
+                            - disposable
+
+                        lifetime:
+                          type: string
+                          enum:
+                            - 8h
+                            - 7d
+                            - 30d
+                            - semester
+
+                    storage:
+                      type: object
+                      description: >
+                        Object storage made available to the managed
+                        ArmoniK environment.
+
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - object-storage
+
+                        provider:
+                          type: string
+
+                        service:
+                          type: string
+
+                        region:
+                          type: string
+
+                    terms:
+                      type: object
+
+                      required:
+                        - accepted
+
+                      properties:
+                        accepted:
+                          type: boolean
+
+                        version:
+                          type: string
+
+                target:
+                  type: object
+
+                  properties:
+                    source:
+                      type: string
+                      enum:
+                        - Provisioned
+                        - Existing
+
+                    region:
+                      type: string
+
+                    cloudAccessRef:
+                      type: object
+                      description: >
+                        Logical reference to a cloud access configuration
+                        managed by the platform.
+
+                      required:
+                        - name
+
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+
+              x-kubernetes-validations:
+
+                #
+                # Existing AWS behaviour
+                #
+
+                - rule: "self.provider != 'aws' || has(self.target)"
+                  message: "target is required when provider is aws"
+
+                - rule: "self.provider != 'aws' || !has(self.target) || has(self.target.source)"
+                  message: "target.source is required when provider is aws"
+
+                - rule: "self.provider != 'aws' || !has(self.target) || !has(self.target.source) || self.target.source != 'Provisioned' || has(self.target.region)"
+                  message: "target.region is required when target.source is Provisioned"
+
+                - rule: "self.provider != 'aws' || !has(self.target) || !has(self.target.source) || self.target.source != 'Provisioned' || has(self.target.cloudAccessRef)"
+                  message: "target.cloudAccessRef is required when target.source is Provisioned"
+
+                - rule: "self.provider != 'aws' || !has(self.target) || !has(self.target.source) || self.target.source != 'Existing'"
+                  message: "target.source Existing is not supported yet"
+
+                #
+                # ArmoniK as a Service
+                #
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || self.provider == 'aws'
+                  message: "ArmoniK as a Service currently requires provider aws"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || has(self.hosting.customerId)
+                  message: "hosting.customerId is required for ArmoniK as a Service"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || has(self.hosting.managedBy)
+                  message: "hosting.managedBy is required for ArmoniK as a Service"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || (
+                      has(self.target)
+                      && has(self.target.source)
+                      && self.target.source == 'Provisioned'
+                    )
+                  message: "ArmoniK as a Service requires a provisioned target"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || has(self.service)
+                  message: "service configuration is required for ArmoniK as a Service"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || (
+                      has(self.service)
+                      && has(self.service.computeProfile)
+                    )
+                  message: "service.computeProfile is required for ArmoniK as a Service"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || (
+                      has(self.service)
+                      && has(self.service.lifecycle)
+                    )
+                  message: "service.lifecycle is required for ArmoniK as a Service"
+
+                - rule: >
+                    !has(self.hosting)
+                    || self.hosting.mode != 'armonik-as-a-service'
+                    || (
+                      has(self.service)
+                      && has(self.service.terms)
+                      && self.service.terms.accepted
+                    )
+                  message: "terms of use must be accepted for ArmoniK as a Service"
+
+            status:
+              type: object
+
+              properties:
+                infrastructure:
+                  type: object
+
+                  properties:
+                    vpcId:
+                      type: string
+
+                    readyResources:
+                      type: integer
+                      minimum: 0
+
+                    totalResources:
+                      type: integer
+                      minimum: 0
+
+                    progress:
+                      type: integer
+                      minimum: 0
+                      maximum: 100
+
+                    resources:
+                      type: array
+
+                      items:
+                        type: object
+
+                        required:
+                          - name
+                          - kind
+                          - state
+
+                        properties:
+                          name:
+                            type: string
+
+                          kind:
+                            type: string
+
+                          state:
+                            type: string
+                            enum:
+                              - Waiting
+                              - Provisioning
+                              - Ready
+                              - Error
+
+                          reason:
+                            type: string
+
+                          message:
+                            type: string
+
+                platform:
+                  type: object
+
+                  properties:
+                    kubernetes:
+                      type: object
+
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - Ready
+                            - NotReady
+                            - Unknown
+
+                        version:
+                          type: string
+
+                        clusterName:
+                          type: string
+
+                        endpoint:
+                          type: string
+
+                        certificateAuthorityData:
+                          type: string
+
+                        connectivity:
+                          type: object
+
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - Ready
+                                - NotReady
+                                - Unknown
+
+                            lastCheckedAt:
+                              type: string
+                              format: date-time
+
+                            reason:
+                              type: string
+
+                        helm:
+                          type: object
+
+                          properties:
+                            providerConfigRef:
+                              type: object
+
+                              required:
+                                - name
+
+                              properties:
+                                name:
+                                  type: string
+
+                platformServiceBindingsRef:
+                  type: object
+
+                  required:
+                    - name
+
+                  properties:
+                    name:
+                      type: string
+
+                deployments:
+                  type: object
+
+                  properties:
+                    count:
+                      type: integer
+                      minimum: 0
+
+                    names:
+                      type: array
+
+                      items:
+                        type: string
+
+                conditions:
+                  type: array
+
+                  items:
+                    type: object
+
+                    required:
+                      - type
+                      - status
+
+                    properties:
+                      type:
+                        type: string
+
+                      status:
+                        type: string
+                        enum:
+                          - "True"
+                          - "False"
+                          - "Unknown"
+
+                      reason:
+                        type: string
+
+                      message:
+                        type: string
+
+                      lastTransitionTime:
+                        type: string
+                        format: date-time

@@ -1,0 +1,8 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: CloudAccess
+metadata:
+  name: aneo-aws-managed
+spec:
+  provider: aws
+  configurationRef:
+    name: aws-lab

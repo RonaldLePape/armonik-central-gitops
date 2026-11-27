@@ -1,0 +1,48 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: ArmoniKEnvironment
+
+metadata:
+  name: demo-aneo-2611
+
+  annotations:
+    platform.ronald.dev/request-id: service-demo-aneo-2611
+    platform.ronald.dev/requested-by-user-id: 00000000-0000-4000-8000-000000000001
+    platform.ronald.dev/requested-by-display-name: Marie DUPONT
+    platform.ronald.dev/customer-name: Université X
+
+
+spec:
+  customerId: 00000000-0000-4000-8000-000000000002
+  tenantId: 00000000-0000-4000-8000-000000000003
+
+  crossplane:
+    compositionSelector:
+      matchLabels:
+        platform.ronald.dev/provider: aws
+
+  provider: aws
+
+
+  hosting:
+    mode: armonik-as-a-service
+    customerId: 00000000-0000-4000-8000-000000000004
+    managedBy: aneo
+
+  service:
+    computeProfile: gpu
+
+    lifecycle:
+      type: disposable
+      lifetime: 30d
+
+    terms:
+      accepted: true
+      version: demo-v1
+
+
+
+  target:
+    source: Provisioned
+    region: eu-west-3
+    cloudAccessRef:
+      name: aneo-aws-managed

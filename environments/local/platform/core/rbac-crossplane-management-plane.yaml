@@ -1,0 +1,15 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: crossplane-managementplanes-reader
+  labels:
+    rbac.crossplane.io/aggregate-to-crossplane: "true"
+rules:
+  - apiGroups:
+      - platform.ronald.dev
+    resources:
+      - managementplanes
+    verbs:
+      - get
+      - list
+      - watch

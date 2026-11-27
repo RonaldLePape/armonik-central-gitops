@@ -1,0 +1,82 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.20.1
+  name: managementplanes.platform.ronald.dev
+spec:
+  group: platform.ronald.dev
+  names:
+    kind: ManagementPlane
+    listKind: ManagementPlaneList
+    plural: managementplanes
+    shortNames:
+    - mp
+    singular: managementplane
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.network.publicEgressIP
+      name: Egress IP
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired configuration of ManagementPlane.
+            properties:
+              aws:
+                description: AWS describes the AWS identity of the management plane.
+                properties:
+                  roleARN:
+                    description: RoleARN is the IAM role assumed by the management
+                      plane.
+                    minLength: 1
+                    type: string
+                required:
+                - roleARN
+                type: object
+            type: object
+          status:
+            description: status defines the observed state of ManagementPlane.
+            properties:
+              network:
+                description: Network describes the observed network identity of the
+                  management plane.
+                properties:
+                  publicEgressCIDR:
+                    description: |-
+                      PublicEgressCIDR is the public egress IP expressed as a CIDR,
+                      typically a single-host /32.
+                    type: string
+                  publicEgressIP:
+                    description: |-
+                      PublicEgressIP is the public IP address currently used by the
+                      management plane for outbound Internet traffic.
+                    type: string
+                type: object
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

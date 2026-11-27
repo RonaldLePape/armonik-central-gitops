@@ -1,0 +1,42 @@
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-helm-eks
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: provider-helm
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+          - name: package-runtime
+            env:
+            - name: AWS_SHARED_CREDENTIALS_FILE
+              value: /aws/credentials
+            volumeMounts:
+            - name: eks-tools
+              mountPath: /tools
+            - name: aws-credentials
+              mountPath: /aws
+              readOnly: true
+
+          initContainers:
+          - name: install-aws-iam-authenticator
+            image: ghcr.io/ronaldlepape/provider-helm-eks-helper:v0.1.0
+            imagePullPolicy: IfNotPresent
+            volumeMounts:
+            - name: eks-tools
+              mountPath: /tools
+
+          volumes:
+          - name: eks-tools
+            emptyDir: {}
+          - name: aws-credentials
+            secret:
+              secretName: aws-secret
+              items:
+              - key: creds
+                path: credentials

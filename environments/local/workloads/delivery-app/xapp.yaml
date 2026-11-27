@@ -1,0 +1,9 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: XApp
+metadata:
+  name: delivery-app
+spec:
+  appName: delivery-app
+  namespace: delivery-app
+  environment: local
+  owner: platform-team

@@ -1,0 +1,114 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: armonikreleases.platform.ronald.dev
+spec:
+  group: platform.ronald.dev
+
+  scope: Cluster
+
+  names:
+    plural: armonikreleases
+    singular: armonikrelease
+    kind: ArmoniKRelease
+    listKind: ArmoniKReleaseList
+    shortNames:
+      - ar
+
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+
+      additionalPrinterColumns:
+        - name: ArmoniK
+          type: string
+          jsonPath: .spec.armonikVersion
+        - name: Chart
+          type: string
+          jsonPath: .spec.chartVersion
+        - name: Lifecycle
+          type: string
+          jsonPath: .spec.lifecycle
+        - name: Enabled
+          type: boolean
+          jsonPath: .spec.enabled
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+
+      schema:
+        openAPIV3Schema:
+          type: object
+
+          properties:
+            apiVersion:
+              type: string
+
+            kind:
+              type: string
+
+            metadata:
+              type: object
+
+            spec:
+              type: object
+              required:
+                - chartVersion
+                - armonikVersion
+                - lifecycle
+                - enabled
+
+              properties:
+                chartVersion:
+                  type: string
+                  minLength: 1
+                  description: Helm chart version used by ArmoniKDeployment.
+
+                armonikVersion:
+                  type: string
+                  minLength: 1
+                  description: ArmoniK application version delivered by this chart.
+
+                lifecycle:
+                  type: string
+                  description: Platform lifecycle state for this release.
+                  enum:
+                    - preview
+                    - stable
+                    - deprecated
+                    - blocked
+
+                enabled:
+                  type: boolean
+                  description: Whether this release can be selected for new deployments.
+
+                description:
+                  type: string
+                  description: Optional human-readable information about this release.
+
+                upgrade:
+                  type: object
+                  description: Optional upgrade policy. Reserved for deployment lifecycle management.
+                  properties:
+                    from:
+                      type: array
+                      items:
+                        type: string
+
+                client:
+                  type: object
+                  description: Optional client metadata. Reserved for future developer onboarding.
+                  properties:
+                    version:
+                      type: string
+                    downloadUrl:
+                      type: string
+                      format: uri
+
+                releaseNotes:
+                  type: object
+                  properties:
+                    url:
+                      type: string
+                      format: uri
