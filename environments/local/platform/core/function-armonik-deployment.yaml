@@ -3,7 +3,7 @@ kind: Function
 metadata:
   name: ronaldlepape-function-armonik-deployment
 spec:
-  package: ghcr.io/ronaldlepape/function-armonik-deployment:v0.8.40
+  package: ghcr.io/ronaldlepape/function-armonik-deployment:v0.8.42
   packagePullSecrets:
     - name: ghcr-pull-secret
   runtimeConfigRef:

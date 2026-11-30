@@ -1,0 +1,10 @@
+apiVersion: platform.ronald.dev/v1alpha1
+kind: ArmoniKRelease
+metadata:
+  name: armonik-0-1-12
+spec:
+  chartVersion: "0.1.12"
+  armonikVersion: "0.41.4"
+  lifecycle: preview
+  enabled: true
+  description: ArmoniK Bundle Factory release based on Core 0.41.4. Static validation and runtime deployment validated, including .NET and Python 3.11 PymoniK workloads. Upgrade paths remain unqualified.
